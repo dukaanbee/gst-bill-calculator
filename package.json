@@ -1,0 +1,9 @@
+{
+  "name": "gst-bill-calculator",
+  "version": "1.0.0",
+  "description": "GST on small shop bills: inclusive, exclusive, CGST and SGST",
+  "type": "module",
+  "exports": "./gst.js",
+  "scripts": { "test": "node --test" },
+  "license": "MIT"
+}

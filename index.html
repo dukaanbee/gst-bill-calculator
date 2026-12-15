@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GST bill calculator: inclusive and exclusive</title>
+<meta name="description" content="Split a price into taxable value, CGST and SGST, or add GST on top of a price.">
+<style>*{box-sizing:border-box}body{margin:0;background:#F6F4F1;color:#1B1613;font:17px/1.5 system-ui,"Noto Sans Devanagari",sans-serif}main{max-width:720px;margin:0 auto;padding:32px 18px 60px}h1{font-size:30px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px}h2{font-size:20px;margin:30px 0 8px}p{margin:6px 0}.card{background:#fff;border:1px solid #E6E0DA;border-radius:14px;padding:18px;margin-top:18px}label{display:block;font-weight:600;margin:12px 0 4px}input,select,textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid #B9B0A8;border-radius:9px;background:#fff;color:inherit}button{font:inherit;font-weight:700;background:#B84A05;color:#fff;border:0;border-radius:9px;padding:12px 18px;margin-top:14px;cursor:pointer}:focus-visible{outline:3px solid #FFA040;outline-offset:2px}.row{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.out{font-size:22px;font-weight:700}.note{color:#5C544E;font-size:15px}.err{color:#B3261E;font-weight:600}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 4px;border-top:1px solid #E6E0DA}td:last-child,th:last-child{text-align:right}a{color:#A84304}@media(max-width:480px){.row{grid-template-columns:1fr}}@media print{.no-print{display:none!important}body{background:#fff}main{padding:0;max-width:none}}</style>
+</head>
+<body>
+<main>
+<h1>GST bill calculator</h1>
+<p>Split a price into taxable value, CGST and SGST.</p>
+<section class="card"><div class="row"><div><label for="p">Price (₹)</label><input id="p" inputmode="decimal" value="105"></div><div><label for="q">Quantity</label><input id="q" inputmode="decimal" value="1"></div><div><label for="r">GST rate (%)</label><input id="r" inputmode="decimal" value="5"></div><div><label for="m">GST is</label><select id="m"><option value="inclusive">already in the price</option><option value="exclusive">added on top</option></select></div></div>
+<div id="o" aria-live="polite" style="margin-top:16px"></div></section>
+<p class="note">For sales inside one state. Sales to another state use IGST. Check the rate of each item on the GST portal.</p>
+<p class="note no-print">Made by the team behind <a href="https://www.dukaanbee.com/">DukaanBee</a>, a billing app for kirana shops.</p>
+</main>
+<script>
+/**
+ * GST on a small shop's bill, worked out in paise so that the total is always exact.
+ * mode "inclusive": the price already has GST in it. mode "exclusive": GST is added on top.
+ */
+function gstLine({ price, qty = 1, rate = 0, mode = 'inclusive' }) {
+  if (!(price >= 0) || !(qty > 0) || !(rate >= 0) || rate > 100) throw new RangeError('Check price, quantity and rate');
+  if (mode !== 'inclusive' && mode !== 'exclusive') throw new RangeError('mode should be inclusive or exclusive');
+  const amount = Math.round(price * 100 * qty + 1e-6);
+  const taxable = mode === 'inclusive' ? Math.round(amount * 100 / (100 + rate)) : amount;
+  const tax = mode === 'inclusive' ? amount - taxable : Math.round(amount * rate / 100);
+  const cgst = Math.floor(tax / 2);
+  return { taxable: taxable / 100, cgst: cgst / 100, sgst: (tax - cgst) / 100, tax: tax / 100, total: (taxable + tax) / 100 };
+}
+
+/** Adds up the lines and groups the tax by rate, the way an accountant asks for it. */
+function gstBill(lines) {
+  const sum = { taxable: 0, cgst: 0, sgst: 0, tax: 0, total: 0 }, byRate = {};
+  for (const line of lines) {
+    const r = gstLine(line), k = String(line.rate || 0);
+    byRate[k] ??= { taxable: 0, cgst: 0, sgst: 0, tax: 0, total: 0 };
+    for (const f in sum) { sum[f] = Math.round((sum[f] + r[f]) * 100) / 100; byRate[k][f] = Math.round((byRate[k][f] + r[f]) * 100) / 100; }
+  }
+  return { ...sum, byRate };
+}
+const $ = (id) => document.getElementById(id), rs = (x) => '₹' + x.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+function draw() {
+  try {
+    const r = gstLine({ price: parseFloat($('p').value), qty: parseFloat($('q').value), rate: parseFloat($('r').value), mode: $('m').value });
+    $('o').innerHTML = '<table>' + [['Taxable value', r.taxable], ['CGST', r.cgst], ['SGST', r.sgst]].map(([a, b]) => `<tr><td>${a}</td><td>${rs(b)}</td></tr>`).join('') + `<tr><th>Total</th><th>${rs(r.total)}</th></tr></table>`;
+  } catch { $('o').textContent = 'Type a price, quantity and rate.'; }
+}
+document.querySelectorAll('input,select').forEach((i) => { i.oninput = draw; });
+draw();
+</script>
+</body>
+</html>
